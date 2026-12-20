@@ -6,6 +6,8 @@ Le même dépôt contient l’application du PFA et sa chaîne de livraison. Le 
 
 ## Du commit à la livraison
 
+Sur la branche `devops/ci-cd`, chaque push lance les tests et la recette Docker. Seules les branches `main` et `devops` préparent les archives pour la publication. Pour lancer la recette localement après compilation, exécuter `node devops/stage.mjs check` avec Docker Desktop actif et Chrome installé (`$env:PW_CHANNEL = 'chrome'` dans PowerShell).
+
 ~~~mermaid
 flowchart LR
   A[Push ou pull request] --> B[Gitleaks]

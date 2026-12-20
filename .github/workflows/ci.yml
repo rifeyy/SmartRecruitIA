@@ -2,7 +2,7 @@ name: SmartRecruit CI/CD
 
 on:
   push:
-    branches: [main, devops]
+    branches: [main, devops, devops/ci-cd]
   pull_request:
     branches: [main, devops]
   workflow_dispatch:
@@ -125,12 +125,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Conserver les deux images testées
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/devops' || github.ref == 'refs/heads/main')
         run: |
           docker save smartrecruitia-api:check smartrecruitia-web:check | gzip -1 > images.tar.gz
           sha256sum images.tar.gz > images.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/devops' || github.ref == 'refs/heads/main')
         with:
           name: verified-images
           path: |
