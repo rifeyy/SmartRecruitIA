@@ -81,6 +81,11 @@ Thumbs.db
 !.env.example
 !**/.env.example
 
+# CI evidence and temporary image archives
+/devops-reports/
+/images.tar.gz
+/images.sha256
+
 # Private working files, local exports and presentation material
 *.dpapi
 *.key

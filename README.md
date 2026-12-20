@@ -75,7 +75,7 @@ flowchart LR
     S --> M["Prometheus et Grafana"]
 ~~~
 
-Pour tester la branche DevOps à part, cloner le dépôt dans un second répertoire avec `git clone --branch devops https://github.com/zakariaeshabi/SmartRecruitIA.git SmartRecruitIA-devops`. Après avoir compilé les deux composants comme indiqué dans le guide, lancer ces commandes à la racine de ce clone.
+Après avoir compilé les deux composants **sur la branche devops**, lancer ces commandes depuis la racine du projet.
 
 ~~~powershell
 node devops/stage.mjs up
@@ -100,7 +100,7 @@ Lors de [l’exécution du 19 décembre 2026](https://github.com/zakariaeshabi/S
 ### Installation locale
 
 ~~~powershell
-git clone https://github.com/zakariaeshabi/SmartRecruitIA.git
+git clone --branch devops https://github.com/zakariaeshabi/SmartRecruitIA.git
 cd SmartRecruitIA
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Configure-SmartRecruit.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-SmartRecruit.ps1
@@ -206,7 +206,9 @@ SmartRecruitIA/
 ├── scripts/                 # Chargement et protection des secrets
 ├── .run/                    # Configurations IntelliJ
 ├── docker-compose.yml       # PostgreSQL uniquement
-└── .github/workflows/       # Vérification CI
+├── compose.devops.yml       # Préproduction isolée
+├── devops/                  # Déploiement, supervision et analyse des images
+└── .github/workflows/       # Intégration et livraison continues
 ~~~
 
 ## Configuration
@@ -245,6 +247,7 @@ Laisser IntelliJ terminer sa compilation avant de lancer Maven. Exécuter les é
 npm.cmd ci
 npm.cmd audit --audit-level=high
 npm.cmd run lint -- --deny-warnings
+.\node_modules\.bin\tsc.cmd -p tsconfig.tests.json
 npm.cmd run test:startup
 npm.cmd run build
 
