@@ -121,3 +121,10 @@ Thumbs.db
 /Rapport-PFA-*.pdf
 /SmartRecruitIA-*.pptx
 /SmartRecruitIA-*.zip
+
+**/.terraform/
+*.tfplan
+*.kubeconfig
+*.pem
+*.retry
+*.tfbackend

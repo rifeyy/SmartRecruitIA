@@ -1,0 +1,29 @@
+rules:
+  - id: spring-command-execution
+    message: Éviter toute commande système depuis le serveur HTTP.
+    languages: [java]
+    severity: ERROR
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec(...)
+      - pattern: new ProcessBuilder(...)
+  - id: unparameterized-query
+    message: Utiliser des paramètres liés pour les requêtes SQL.
+    languages: [java]
+    severity: ERROR
+    pattern-either:
+      - pattern: $DB.createNativeQuery($A + $B, ...)
+      - pattern: $DB.executeQuery($A + $B)
+      - pattern: $DB.executeUpdate($A + $B)
+  - id: browser-code-injection
+    message: Éviter les appels dynamiques et les affectations HTML directes.
+    languages: [typescript, javascript]
+    severity: ERROR
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: $E.innerHTML = $V
+      - pattern: document.write(...)
+  - id: java-deserialization
+    message: Éviter la désérialisation native des données entrantes.
+    languages: [java]
+    severity: ERROR
+    pattern: new ObjectInputStream(...)

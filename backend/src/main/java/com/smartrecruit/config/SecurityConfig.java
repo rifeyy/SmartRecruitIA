@@ -41,6 +41,10 @@ public class SecurityConfig {
       )
       .authorizeHttpRequests(a ->
         a
+          .requestMatchers(request ->
+            request.getLocalPort() == 9091 &&
+            "/actuator/prometheus".equals(request.getRequestURI())
+          ).permitAll()
           .requestMatchers("/api/auth/**", "/api/health", "/error")
           .permitAll()
           .requestMatchers("/api/candidate/**")

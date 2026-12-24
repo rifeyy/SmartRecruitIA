@@ -25,8 +25,8 @@ for image in ["api", "web"]:
     critical = [v for v in issues if v["Severity"] == "CRITICAL"]
     fixed = [v for v in critical if v.get("FixedVersion")]
     print(f"| {image} | {len(issues)-len(critical)} | {len(critical)} | {len(fixed)} |")
-    for v in fixed:
-        print(v["VulnerabilityID"], v["PkgName"], v["FixedVersion"], file=sys.stderr)
-    blocked |= bool(fixed)
+    for v in critical:
+        print(v["VulnerabilityID"], v["PkgName"], v.get("FixedVersion", "no fix"), file=sys.stderr)
+    blocked |= bool(critical)
 sys.exit(int(blocked))
 PY

@@ -40,7 +40,7 @@ function settings() {
 const env = {
   ...process.env, ...settings(),
   COMPOSE_DISABLE_ENV_FILE: "1",
-  IMAGE_PREFIX: registry ? "ghcr.io/zakariaeshabi/smartrecruitia" : "smartrecruitia",
+  IMAGE_PREFIX: registry ? "ghcr.io/rifeyy/smartrecruitia" : "smartrecruitia",
   IMAGE_TAG: registry ? "sha-" + revision : disposable ? "check" : "devops",
   STAGE_WEB_PORT: webPort, STAGE_MAIL_PORT: mailPort,
 };
