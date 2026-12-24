@@ -34,11 +34,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             !u.isDisabled() &&
             u.isEmailVerified() &&
             Objects.equals(
-              claims.get("uid", String.class),
+              claims.getClaim("uid").asString(),
               u.getId().toString()
             ) &&
-            claims.get("v") instanceof Number version &&
-            version.intValue() == u.getTokenVersion()
+            Objects.equals(claims.getClaim("v").asInt(), u.getTokenVersion())
         )
         .ifPresent(u ->
           SecurityContextHolder.getContext().setAuthentication(
@@ -49,7 +48,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             )
           )
         );
-    } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
+    } catch (com.auth0.jwt.exceptions.JWTVerificationException | IllegalArgumentException e) {
       SecurityContextHolder.clearContext();
     }
     chain.doFilter(req, res);
