@@ -3,6 +3,8 @@ set -euo pipefail
 terraform -chdir=infra fmt -recursive -check
 terraform -chdir=infra init -backend=false -input=false
 terraform -chdir=infra validate
+terraform -chdir=infra test
+for script in devops/*.sh infra/*.sh; do bash -n "$script"; done
 ansible-playbook --syntax-check -i localhost, infra/ansible/site.yml
 helm lint devops -n sr-dev --set monitoring=true
 helm template sr devops -n sr-recette --set environment=recette,monitoring=true > /dev/null

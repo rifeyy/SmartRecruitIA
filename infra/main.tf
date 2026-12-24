@@ -29,3 +29,4 @@ module "cluster" {
   public_key = var.public_key
 }
 output "host" { value = module.cluster.host }
+output "instance_id" { value = module.cluster.instance_id }

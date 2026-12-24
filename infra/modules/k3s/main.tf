@@ -72,3 +72,4 @@ resource "aws_instance" "app" {
   lifecycle { ignore_changes = [ami] }
 }
 output "host" { value = aws_instance.app.public_ip }
+output "instance_id" { value = aws_instance.app.id }
