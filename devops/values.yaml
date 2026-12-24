@@ -1,0 +1,9 @@
+environment: dev
+host: dev.smartrecruit.test
+prefix: smartrecruitia
+tag: emsi
+pullSecret: ""
+tls: false
+monitoring: false
+storage: 2Gi
+replicas: 1

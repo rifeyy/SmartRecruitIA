@@ -1,0 +1,40 @@
+discovery.kubernetes "app" {
+  role = "pod"
+  namespaces {
+    names = [sys.env("POD_NAMESPACE")]
+  }
+  selectors {
+    role = "pod"
+    label = "tier=application"
+  }
+}
+discovery.relabel "app" {
+  targets = discovery.kubernetes.app.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label = "service"
+  }
+}
+loki.source.kubernetes "app" {
+  targets = discovery.relabel.app.output
+  forward_to = [loki.process.sanitized.receiver]
+}
+loki.process "sanitized" {
+  // Only keep structured operational events. Drop free text and personal data.
+  stage.match {
+    selector = "{service=~\".+\"} !~ \"(Started BackendApplication|Starting BackendApplication|ready to accept connections|start worker process|http_status=)\""
+    action = "drop"
+  }
+  stage.regex {
+    expression = "(?P<event>Started BackendApplication|Starting BackendApplication|ready to accept connections|start worker process|http_status=[0-9]{3})"
+  }
+  stage.output {
+    source = "event"
+  }
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

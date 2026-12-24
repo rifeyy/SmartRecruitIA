@@ -1,0 +1,181 @@
+{{- if not (has .Values.environment (list "dev" "recette" "prod")) }}{{ fail "invalid environment" }}{{ end }}
+{{- if ne .Release.Namespace (printf "sr-%s" .Values.environment) }}{{ fail "namespace must match environment" }}{{ end }}
+{{- if eq .Values.environment "prod" }}
+{{- if or (not .Values.tls) (not (regexMatch "^sha-[a-f0-9]{40}$" .Values.tag)) (not .Values.monitoring) }}{{ fail "production requires TLS, monitoring and a commit SHA" }}{{ end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: app}
+data:
+  DB_URL: jdbc:postgresql://db:5432/smartrecruit
+  DB_USER: sr
+  METRICS_PORT: "9091"
+  APP_CORS_ALLOWED_ORIGINS: "{{ ternary "https" "http" .Values.tls }}://{{ .Values.host }}"
+  {{- if ne .Values.environment "prod" }}
+  SMTP_HOST: mail
+  SMTP_PORT: "1025"
+  SMTP_FROM: qa@smartrecruit.test
+  SMTP_AUTH: "false"
+  SMTP_STARTTLS: "false"
+  {{- end }}
+{{ range $name := list "db" "cv" }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  annotations: {helm.sh/resource-policy: keep}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: {{ $.Values.storage }}}}
+{{ end }}
+{{- $ports := dict "api" 18080 "web" 8080 "db" 5432 "mail" 1025 }}
+{{- if eq .Values.environment "prod" }}{{ $_ := unset $ports "mail" }}{{ end }}
+{{ range $name, $port := $ports }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ $name }}}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: main, port: {{ $port }}}
+    {{- if eq $name "api" }}
+    - {name: metrics, port: 9091}
+    {{- end }}
+    {{- if eq $name "mail" }}
+    - {name: inbox, port: 8025}
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ $name }}}
+spec:
+  {{- if eq $name "db" }}
+  strategy: {type: Recreate}
+  {{- end }}
+  {{- if eq $name "web" }}
+  replicas: {{ $.Values.replicas }}
+  {{- end }}
+  selector: {matchLabels: {app: {{ $name }}}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}, tier: application}
+    spec:
+      automountServiceAccountToken: false
+      {{- if $.Values.pullSecret }}
+      imagePullSecrets: [{name: {{ $.Values.pullSecret }}}]
+      {{- end }}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: {{ if eq $name "db" }}999{{ else }}10001{{ end }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        {{- if eq $name "api" }}
+        - {name: cv, persistentVolumeClaim: {claimName: cv}}
+        {{- else if eq $name "db" }}
+        - {name: db, persistentVolumeClaim: {claimName: db}}
+        - {name: socket, emptyDir: {}}
+        {{- end }}
+      {{- if eq $name "api" }}
+      initContainers:
+        - name: wait-db
+          image: postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+          command: ["sh", "-ec", "until pg_isready -h db -U sr -d smartrecruit; do sleep 3; done"]
+          securityContext:
+            runAsUser: 999
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ if eq $name "db" }}postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d{{ else if eq $name "mail" }}axllent/mailpit@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498{{ else }}{{ $.Values.prefix }}-{{ $name }}:{{ $.Values.tag }}{{ end }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ if eq $name "db" }}999{{ else if eq $name "web" }}101{{ else }}10001{{ end }}
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: {{ if eq $name "api" }}384Mi{{ else }}32Mi{{ end }}}
+            limits: {memory: {{ if eq $name "api" }}1024Mi{{ else }}384Mi{{ end }}}
+          ports: [{containerPort: {{ $port }}}]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if eq $name "db" }}
+            - {name: db, mountPath: /var/lib/postgresql/data}
+            - {name: socket, mountPath: /var/run/postgresql}
+          env:
+            - {name: POSTGRES_DB, value: smartrecruit}
+            - {name: POSTGRES_USER, value: sr}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: runtime, key: DB_PASSWORD}}
+            {{- else if eq $name "api" }}
+            - {name: cv, mountPath: /opt/smartrecruit/uploads}
+          envFrom:
+            - configMapRef: {name: app}
+            - secretRef: {name: runtime}
+            {{- else if eq $name "web" }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              dns=$(awk '/^nameserver/{print $2;exit}' /etc/resolv.conf)
+              sed "s/127.0.0.11/$dns/;s/api:18080/api.{{ $.Release.Namespace }}.svc.cluster.local:18080/" /etc/nginx/nginx.conf > /tmp/nginx.conf
+              exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+            {{- end }}
+          startupProbe:
+            tcpSocket: {port: {{ $port }}}
+            failureThreshold: 60
+            periodSeconds: 4
+          livenessProbe:
+            tcpSocket: {port: {{ $port }}}
+            periodSeconds: 10
+          readinessProbe:
+            {{- if or (eq $name "api") (eq $name "web") }}
+            httpGet: {path: /api/health, port: {{ $port }}}
+            {{- else if eq $name "db" }}
+            exec: {command: [pg_isready, -U, sr, -d, smartrecruit]}
+            {{- else }}
+            tcpSocket: {port: {{ $port }}}
+            {{- end }}
+            periodSeconds: 5
+            timeoutSeconds: 3
+{{ end }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: web}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: web}
+  minReplicas: {{ .Values.replicas }}
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: {{ ternary "websecure" "web" .Values.tls }}
+spec:
+  ingressClassName: traefik
+  {{- if .Values.tls }}
+  tls:
+    - hosts: [{{ .Values.host }}]
+      secretName: site-tls
+  {{- end }}
+  rules:
+    - host: {{ .Values.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: web, port: {number: 8080}}}

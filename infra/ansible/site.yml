@@ -1,0 +1,58 @@
+- name: Configurer le serveur Kubernetes
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    version: v1.33.5+k3s1
+    source: "https://github.com/k3s-io/k3s/releases/download/{{ version | replace('+', '%2B') }}"
+  tasks:
+    - name: Attendre SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+    - name: Installer les dépendances
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, apparmor, open-iscsi]
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+    - name: Installer le binaire K3s vérifié
+      ansible.builtin.get_url:
+        url: "{{ source }}/k3s"
+        checksum: "sha256:{{ source }}/sha256sum-amd64.txt"
+        dest: /usr/local/bin/k3s
+        mode: '0755'
+      notify: Restart k3s
+    - name: Configurer le service avec chiffrement des secrets
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/k3s.service
+        mode: '0644'
+        content: |
+          [Unit]
+          After=network-online.target
+          Wants=network-online.target
+          [Service]
+          Type=notify
+          ExecStart=/usr/local/bin/k3s server --secrets-encryption --write-kubeconfig-mode 600
+          Restart=always
+          KillMode=process
+          Delegate=yes
+          LimitNOFILE=1048576
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart k3s
+    - name: Appliquer les changements
+      ansible.builtin.meta: flush_handlers
+    - name: Activer K3s
+      ansible.builtin.systemd_service:
+        name: k3s
+        enabled: true
+        state: started
+    - name: Attendre le nœud
+      ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout=180s
+      changed_when: false
+  handlers:
+    - name: Restart k3s
+      ansible.builtin.systemd_service:
+        name: k3s
+        daemon_reload: true
+        state: restarted

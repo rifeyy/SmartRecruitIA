@@ -1,0 +1,47 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-inbound}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+{{ range $target, $sources := dict "db" (list "api") "mail" (list "api" "alerts") "web" (list "probe") "api" (list "web" "probe") }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-{{ $target }}}
+spec:
+  podSelector: {matchLabels: {app: {{ $target }}}}
+  ingress:
+    - from:
+        {{- range $source := $sources }}
+        - podSelector: {matchLabels: {app: {{ $source }}}}
+        {{- end }}
+        {{- if eq $target "web" }}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+        {{- end }}
+      ports: [{port: {{ get (dict "db" 5432 "web" 8080 "api" 18080 "mail" 1025) $target }}}]
+    {{- if eq $target "api" }}
+    - from: [{podSelector: {matchLabels: {app: metrics}}}]
+      ports: [{port: 9091}]
+    {{- end }}
+{{ end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: health-reader}
+rules:
+  - apiGroups: ["", apps, autoscaling]
+    resources: [pods, services, deployments, horizontalpodautoscalers]
+    verbs: [get, list, watch]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: observer}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: health-reader}
+subjects: [{kind: ServiceAccount, name: observer}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: health-reader}

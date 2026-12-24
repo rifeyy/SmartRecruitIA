@@ -4,12 +4,20 @@ groups:
       - alert: ServiceIndisponible
         expr: probe_success{job="smartrecruit"} == 0 or up{job="smartrecruit"} == 0
         for: 1m
-        labels: { severity: critical }
-        annotations:
-          summary: "La sonde {{ $labels.service }} échoue depuis une minute."
+        labels: {severity: critical}
+        annotations: {summary: "Sonde indisponible depuis une minute"}
       - alert: ApiLente
-        expr: probe_duration_seconds{service="API"} > 2
+        expr: probe_duration_seconds{service="API"} > 0.3
         for: 2m
-        labels: { severity: warning }
-        annotations:
-          summary: "Les contrôles de l’API prennent plus de deux secondes depuis deux minutes."
+        labels: {severity: warning}
+        annotations: {summary: "API au-dessus de 300 ms"}
+      - alert: ErreursServeur
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[2m])) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Erreurs HTTP 5xx persistantes"}
+      - alert: MesuresAbsentes
+        expr: up{job="spring"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Collecte Spring interrompue"}

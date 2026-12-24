@@ -1,0 +1,4 @@
+apiVersion: v2
+name: smartrecruit
+description: SmartRecruit IA sur K3s
+version: 1.0.0

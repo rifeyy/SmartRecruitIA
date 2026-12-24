@@ -1,0 +1,155 @@
+{{- if .Values.monitoring }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: monitoring}
+data:
+  prometheus.yml: |
+{{ .Files.Get "monitoring/prometheus.yml" | indent 4 }}
+      - job_name: spring
+        metrics_path: /actuator/prometheus
+        static_configs: [{targets: ['api:9091']}]
+    alerting:
+      alertmanagers:
+        - static_configs: [{targets: ['alerts:9093']}]
+  alertmanager.yml: |
+    route:
+      receiver: ops
+      group_by: [alertname]
+      group_wait: 10s
+      repeat_interval: 4h
+    receivers:
+      - name: ops
+        email_configs:
+          - send_resolved: true
+            {{- if eq .Values.environment "prod" }}
+            to: {{ required "alertEmail" .Values.alertEmail | quote }}
+            from: {{ required "smtpFrom" .Values.smtpFrom | quote }}
+            smarthost: {{ required "smtpServer" .Values.smtpServer | quote }}
+            auth_username: {{ required "smtpUser" .Values.smtpUser | quote }}
+            auth_password_file: /credentials/password
+            require_tls: true
+            {{- else }}
+            to: ops@smartrecruit.test
+            from: alerts@smartrecruit.test
+            smarthost: mail:1025
+            require_tls: false
+            {{- end }}
+  datasource.yml: |
+{{ .Files.Get "monitoring/datasource.yml" | indent 4 }}
+      - name: Loki
+        type: loki
+        uid: sr-logs
+        access: proxy
+        url: http://loki:3100
+{{ range $file := list "provider.yml" "smartrecruit.json" "alerts.yml" "probes.yml" "logs.alloy" "loki.yml" }}
+  {{ $file }}: |
+{{ $.Files.Get (printf "monitoring/%s" $file) | indent 4 }}
+{{ end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: collector}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: collector}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: collector}
+subjects: [{kind: ServiceAccount, name: collector}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: collector}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: monitoring}
+spec:
+  podSelector: {matchLabels: {tier: monitoring}}
+  ingress:
+    - from: [{podSelector: {matchLabels: {tier: monitoring}}}]
+{{- $components := dict
+"metrics" (list "prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c" 9090 (list "--config.file=/config/prometheus.yml" "--storage.tsdb.path=/tmp/data" "--storage.tsdb.retention.time=24h"))
+"probe" (list "prom/blackbox-exporter@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e" 9115 (list "--config.file=/config/probes.yml"))
+"alerts" (list "prom/alertmanager:v0.28.1" 9093 (list "--config.file=/config/alertmanager.yml" "--storage.path=/tmp/data" "--cluster.listen-address="))
+"loki" (list "grafana/loki:3.5.7" 3100 (list "-config.file=/config/loki.yml"))
+"alloy" (list "grafana/alloy:v1.11.2" 12345 (list "run" "--storage.path=/tmp/data" "--server.http.listen-addr=0.0.0.0:12345" "/config/logs.alloy"))
+"grafana" (list "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2" 3000 (list)) }}
+{{ range $name, $component := $components }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ $name }}}
+spec:
+  selector: {app: {{ $name }}}
+  ports: [{port: {{ index $component 1 }}}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ $name }}}
+spec:
+  selector: {matchLabels: {app: {{ $name }}}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}, tier: monitoring}
+      annotations:
+        config-version: {{ (printf "%s%s" ($.Files.Glob "monitoring/*").AsConfig ($.Values | toJson)) | sha256sum | quote }}
+    spec:
+      {{- if eq $name "alloy" }}
+      serviceAccountName: collector
+      {{- else }}
+      automountServiceAccountToken: false
+      {{- end }}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: 2000
+      volumes:
+        - name: config
+          configMap: {name: monitoring}
+        - {name: tmp, emptyDir: {}}
+        {{- if and (eq $name "alerts") (eq $.Values.environment "prod") }}
+        - {name: credentials, secret: {secretName: notification}}
+        {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ index $component 0 }}
+          args: {{ index $component 2 | toJson }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ if eq $name "grafana" }}472{{ else }}65534{{ end }}
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            tcpSocket: {port: {{ index $component 1 }}}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 512Mi}
+          env:
+            - name: POD_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+            {{- if eq $name "grafana" }}
+            - {name: GF_PATHS_DATA, value: /tmp/grafana}
+            - {name: GF_PATHS_PLUGINS, value: /tmp/plugins}
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION, value: "true"}
+            - {name: GF_AUTH_DISABLE_LOGIN_FORM, value: "true"}
+            - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+            {{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: config, mountPath: /config}
+            {{- if eq $name "metrics" }}
+            - {name: config, mountPath: /etc/prometheus/alerts.yml, subPath: alerts.yml}
+            {{- else if eq $name "grafana" }}
+            - {name: config, mountPath: /etc/grafana/provisioning/datasources/sr.yml, subPath: datasource.yml}
+            - {name: config, mountPath: /etc/grafana/provisioning/dashboards/sr.yml, subPath: provider.yml}
+            - {name: config, mountPath: /etc/grafana/dashboards/smartrecruit.json, subPath: smartrecruit.json}
+            {{- else if and (eq $name "alerts") (eq $.Values.environment "prod") }}
+            - {name: credentials, mountPath: /credentials, readOnly: true}
+            {{- end }}
+{{ end }}
+{{- end }}
