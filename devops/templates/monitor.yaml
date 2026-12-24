@@ -4,13 +4,13 @@ kind: ConfigMap
 metadata: {name: monitoring}
 data:
   prometheus.yml: |
-{{ .Files.Get "monitoring/prometheus.yml" | indent 4 }}
+{{ .Files.Get "monitoring/prometheus.yml" | replace "probe:9115" "127.0.0.1:9115" | replace "web:8080" "127.0.0.1:8080" | indent 4 }}
       - job_name: spring
         metrics_path: /actuator/prometheus
-        static_configs: [{targets: ['api:9091']}]
+        static_configs: [{targets: ['127.0.0.1:9091']}]
     alerting:
       alertmanagers:
-        - static_configs: [{targets: ['alerts:9093']}]
+        - static_configs: [{targets: ['127.0.0.1:9093']}]
   alertmanager.yml: |
     route:
       receiver: ops
@@ -31,19 +31,19 @@ data:
             {{- else }}
             to: ops@smartrecruit.test
             from: alerts@smartrecruit.test
-            smarthost: mail:1025
+            smarthost: 127.0.0.1:1025
             require_tls: false
             {{- end }}
   datasource.yml: |
-{{ .Files.Get "monitoring/datasource.yml" | indent 4 }}
+{{ .Files.Get "monitoring/datasource.yml" | replace "metrics:9090" "127.0.0.1:9090" | indent 4 }}
       - name: Loki
         type: loki
         uid: sr-logs
         access: proxy
-        url: http://loki:3100
+        url: http://127.0.0.1:3100
 {{ range $file := list "provider.yml" "smartrecruit.json" "alerts.yml" "probes.yml" "logs.alloy" "loki.yml" }}
   {{ $file }}: |
-{{ $.Files.Get (printf "monitoring/%s" $file) | indent 4 }}
+{{ $.Files.Get (printf "monitoring/%s" $file) | replace "http://loki:3100" "http://127.0.0.1:3100" | indent 4 }}
 {{ end }}
 ---
 apiVersion: v1
@@ -71,6 +71,7 @@ spec:
   podSelector: {matchLabels: {tier: monitoring}}
   ingress:
     - from: [{podSelector: {matchLabels: {tier: monitoring}}}]
+      ports: [{port: 29090}, {port: 29115}, {port: 29093}, {port: 23100}]
 {{- $components := dict
 "metrics" (list "prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c" 9090 (list "--config.file=/config/prometheus.yml" "--storage.tsdb.path=/tmp/data" "--storage.tsdb.retention.time=24h"))
 "probe" (list "prom/blackbox-exporter@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e" 9115 (list "--config.file=/config/probes.yml"))
@@ -85,7 +86,11 @@ kind: Service
 metadata: {name: {{ $name }}}
 spec:
   selector: {app: {{ $name }}}
-  ports: [{port: {{ index $component 1 }}}]
+  ports:
+    - {name: main, port: {{ index $component 1 }}}
+    {{- if not (has $name (list "alloy" "grafana")) }}
+    - {name: mtls, port: {{ add 20000 (index $component 1) }}}
+    {{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -106,7 +111,13 @@ spec:
       securityContext:
         seccompProfile: {type: RuntimeDefault}
         fsGroup: 2000
+      {{- if $.Values.pullSecret }}
+      imagePullSecrets: [{name: {{ $.Values.pullSecret }}}]
+      {{- end }}
+      initContainers:
+        {{- include "sr.mesh.proxy" $ | nindent 8 }}
       volumes:
+        {{- include "sr.mesh.volumes" $name | nindent 8 }}
         - name: config
           configMap: {name: monitoring}
         - {name: tmp, emptyDir: {}}

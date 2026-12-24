@@ -1,5 +1,6 @@
 """Create namespace and runtime secrets once. Never pass passwords on the CLI."""
 import argparse
+from mtls import install
 import json
 import os
 import secrets
@@ -20,6 +21,7 @@ def create(kind, name, **fields):
         kube("create", "-f", "-", data=json.dumps(obj))
 
 create("Namespace", ns)
+install(ns)
 values = {"DB_PASSWORD": secrets.token_hex(32), "JWT_SECRET": secrets.token_urlsafe(64)}
 if args.environment == "prod":
     for key in ["SMTP_HOST", "SMTP_PORT", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD"]:

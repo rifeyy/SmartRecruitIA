@@ -9,7 +9,7 @@ Le dépôt personnel [rifeyy/SmartRecruitIA](https://github.com/rifeyy/SmartRecr
 | Critère, page 23 | Éléments vérifiables | Limite |
 |---|---|---|
 | Dépôt Git | README, historique, branches main et devops/ci-cd | Protection de main indisponible sur ce forfait privé |
-| Pipeline CI/CD | Tests, JaCoCo, Semgrep, Gitleaks, Trivy, images GHCR et recette K3s | Alerte HIGH sur jjwt-impl lors de la recette de référence |
+| Pipeline CI/CD | Tests, JaCoCo, Semgrep, Gitleaks, Trivy, images GHCR et recette K3s | Ancienne dépendance jjwt-impl retirée, vérifier le dernier rapport Trivy |
 | Infrastructure | Laboratoire automatisé, module Terraform et playbook Ansible | AWS simulé, exécution réelle non validée |
 | Application | Recette et production simulées, restauration Helm chronométrée | Aucun domaine de production public |
 | Observabilité | Prometheus, Grafana, Loki, trois règles testées, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
@@ -37,7 +37,7 @@ flowchart TD
   L --> M
 ~~~
 
-La branche de développement est `devops/ci-cd`. Valider les changements sur cette branche puis avancer `main` sur une révision approuvée. Sur ce dépôt privé l’API GitHub a refusé la protection des branches (403). Cette démarche reste une convention tant que la protection n’est pas disponible.
+La branche de développement est `devops/ci-cd`. Valider les changements sur cette branche puis avancer `main` sur une révision approuvée. Sur ce dépôt privé l’API GitHub a refusé la protection des branches (403). Le script `.githooks/pre-push` bloque localement les mises à jour et suppressions de main. Sur un nouveau clone, vérifier les hooks existants avant de le copier en mode exécutable dans `.git/hooks/pre-push`. Utiliser une branche puis une pull request. Les autres clones et l’interface GitHub ne sont pas couverts par ce contrôle.
 
 Les jobs de validation peuvent lire le dépôt. Seul le job de publication obtient `packages:write`. Les demandes de fusion ne publient rien. Consulter les artefacts de [GitHub Actions](https://github.com/rifeyy/SmartRecruitIA/actions) pour le rapport JaCoCo, le JAR, le site et les inventaires Trivy. Le contrôle Semgrep applique quatre règles ciblées aux sources Java et TypeScript. Oxlint, le compilateur et les tests complètent ces contrôles. Toute faille critique signalée sur les images bloque la livraison.
 
@@ -53,7 +53,7 @@ Pour exécuter le serveur de redirection sans saisie interactive, utiliser `pyth
 
 ## Recréer le laboratoire local
 
-Prévoir Docker Linux, Git, Python 3.10+, JDK 17, Node 24, kubectl, k3d 5.8.3 et Helm 3.18.6 dans le PATH. Laisser libres le port 16551 et les ports de consultation. À la racine du dépôt, le premier démarrage télécharge les images et compile les deux services.
+Prévoir Docker Linux, Git, OpenSSL 3, Python 3.10+, JDK 17, Node 24, kubectl, k3d 5.8.3 et Helm 3.18.6 dans le PATH. Laisser libres le port 16551 et les ports de consultation. À la racine du dépôt, le premier démarrage télécharge les images et compile les deux services.
 
 ~~~powershell
 python devops/lab.py up
@@ -74,6 +74,16 @@ python devops/notify-test.py
 
 Le script crée les espaces dev et recette avec courrier factice. Le profil prod est séparé pour éviter toute promotion involontaire. Le mode `ci` réutilise les deux images contrôlées du runner et teste la route Web → API → PostgreSQL. Les secrets générés restent dans Kubernetes et les PVC conservent les données au cours des mises à jour. `python devops/lab.py down --confirm-delete` détruit le cluster smartrecruit-lab et toutes ses données. Pour repartir de zéro, relancer `python devops/lab.py up`.
 
+## Chiffrement interne et sessions
+
+Le chart Kubernetes requiert K3s avec prise en charge des sidecars natifs et les CRD Traefik. `devops/bootstrap.py` appelle `devops/mtls.py` pour créer une autorité distincte par namespace, puis une identité par service et une identité Traefik. Seuls les certificats, les clés propres aux services et le certificat public de l’autorité sont chargés dans les Secrets Kubernetes. La clé de signature temporaire de l’autorité est supprimée après émission. Avant l’expiration des certificats à un an, préparer un nouvel environnement avec de nouvelles identités et migrer les volumes avec sauvegarde. Le renouvellement automatique n’est pas configuré.
+
+Les services communiquent avec leur proxy local sur la boucle locale du pod. Nginx vérifie le certificat serveur, son nom et le certificat client sur chaque liaison entre pods. Les politiques d’entrée limitent les ports par rôle. Le chemin couvre Traefik, Web, API, PostgreSQL, le SMTP de test, les sondes, les métriques, Alertmanager, Grafana et Loki. Alloy accède également à l’API Kubernetes par HTTPS. Les ports locaux de démonstration, les sondes kubelet et la pile Docker Compose indépendante ne font pas partie du mTLS entre pods.
+
+Sur le poste de démonstration, définir `$env:KUBECONFIG = "$PWD\.smartrecruit\sr-emsi.kubeconfig"`. Exécuter `python devops/verify_mtls.py recette` ou remplacer recette par dev ou prod. Le contrôle vérifie la santé à travers les services puis présente une demande sans certificat client en vérifiant l’identité TLS du serveur. Aucun secret privé ne figure dans le rapport.
+
+Le backend remplace JJWT par java-jwt. Il exige une session signée avec sujet, identifiant utilisateur, version, date d’émission et expiration. Les tests de session vérifient notamment la signature, les formats autorisés et la configuration de clé. Les résultats antérieurs au changement restent historiques.
+
 ## Recette, production et retour arrière
 
 Le chart impose un namespace par environnement, un Ingress Traefik, des sondes, des volumes dédiés et des politiques d’entrée. Les pods applicatifs ne reçoivent pas de jeton Kubernetes. Le compte observer lit les pods et déploiements sans accès aux secrets. Le collecteur possède seulement les droits de lecture des pods et de leurs journaux dans son namespace. Le port 9091 reste interne. Seule la couche Web est élastique, entre une et cinq répliques, au seuil de 70 % CPU. La production démarre avec deux répliques Web. L’API conserve une réplique et un volume local pour les CV.
@@ -93,7 +103,7 @@ Le retour arrière restaure les déploiements Helm puis vérifie les deux rollou
 
 ## AWS, uniquement sur demande
 
-Ce parcours est payant et n’a pas été exécuté. Il nécessite Bash Linux, Terraform 1.12, AWS CLI, OpenSSH, Ansible, Helm, kubectl et Python. Le modèle crée un VPC, un sous-réseau, une route, un groupe de sécurité, une clé publique et une VM Ubuntu t3.xlarge avec 50 Gio de stockage chiffré. SSH est réservé à une IPv4 /32. Seul HTTPS est ouvert au public. K3s chiffre ses secrets sur disque. Les échanges internes applicatifs utilisent le réseau privé du nœud. Ils n’ont pas de mTLS. Une production réelle requiert aussi un dispositif de sauvegarde, une gestion du DNS, le renouvellement des certificats et une revue des accès.
+Ce parcours est payant et n’a pas été exécuté. Il nécessite Bash Linux, Terraform 1.12, AWS CLI, OpenSSH, Ansible, Helm, kubectl et Python. Le modèle crée un VPC, un sous-réseau, une route, un groupe de sécurité, une clé publique et une VM Ubuntu t3.xlarge avec 50 Gio de stockage chiffré. SSH est réservé à une IPv4 /32. Seul HTTPS est ouvert au public. K3s chiffre ses secrets sur disque. Les flux applicatifs entre pods utilisent le mTLS du chart. Une production réelle requiert aussi un dispositif de sauvegarde, une gestion du DNS, le renouvellement des certificats et une revue des accès.
 
 Validation hors ligne après téléchargement du fournisseur, sans identifiants AWS ni création de ressources :
 

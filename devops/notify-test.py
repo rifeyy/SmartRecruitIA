@@ -19,7 +19,7 @@ def forward(name, port):
 config = subprocess.check_output(["kubectl", "-n", "sr-dev", "get", "configmap",
     "monitoring", "-o", "json"])
 route = json.loads(config)["data"]["alertmanager.yml"]
-if "smarthost: mail:1025" not in route or route.count("smarthost") != 1:
+if "smarthost: 127.0.0.1:1025" not in route or route.count("smarthost") != 1:
     raise SystemExit("Requires the development Mailpit receiver")
 alert = forward("alerts", 9093)
 inbox = forward("mail", 8025)

@@ -20,3 +20,6 @@
 *.yaml text eol=lf
 *.tf text eol=lf
 *.py text eol=lf
+
+.githooks/* text eol=lf
+*.tpl text eol=lf

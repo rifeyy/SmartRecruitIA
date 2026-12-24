@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 os.chdir(Path(__file__).resolve().parents[1])
 parser = argparse.ArgumentParser()
@@ -49,14 +50,18 @@ context = run("kubectl", "config", "current-context", stdout=subprocess.PIPE, te
 if context != "k3d-" + cluster:
     sys.exit("Unexpected Kubernetes context")
 run("k3d", "image", "import", "smartrecruitia-api:" + tag, "smartrecruitia-web:" + tag, "-c", cluster)
+# K3s installs the Traefik CRDs asynchronously on a fresh cluster.
+for attempt in range(90):
+    if subprocess.run(["kubectl", "get", "crd", "serverstransports.traefik.io"],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        break
+    time.sleep(3)
+else:
+    sys.exit("Traefik CRDs did not become ready")
 for env in (["recette"] if ci else ["dev", "recette"]):
     ns = "sr-" + env
     run(sys.executable, "devops/bootstrap.py", env)
     run("helm", "upgrade", "--install", "sr", "devops", "-n", ns, "--wait", "--timeout", "15m",
         "--set", f"environment={env},host={env}.smartrecruit.test,tag={tag},monitoring={'true' if env == 'dev' else 'false'}")
-    result = run("kubectl", "-n", ns, "exec", "deploy/web", "--", "wget", "-qO-",
-                 "http://127.0.0.1:8080/api/health", stdout=subprocess.PIPE).stdout
-    if b"smartrecruit-api" not in result or b"UP" not in result:
-        sys.exit("Invalid health response")
-    print(ns, "OK")
+    run(sys.executable, "devops/verify_mtls.py", env)
 print("KUBECONFIG:", config)

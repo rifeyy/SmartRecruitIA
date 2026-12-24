@@ -19,4 +19,4 @@ kubectl -n "$ns" create secret generic ghcr --type=kubernetes.io/dockerconfigjso
 helm upgrade --install sr devops -n "$ns" --wait --atomic --timeout 8m --history-max 6 \
   --set "environment=$envname,tls=true,monitoring=true,host=$SITE_HOST,pullSecret=ghcr" \
   --set-string prefix=ghcr.io/rifeyy/smartrecruitia --set-string "tag=sha-$revision" "${args[@]}"
-kubectl -n "$ns" exec deploy/web -- wget -qO- http://127.0.0.1:8080/api/health | grep -q smartrecruit-api
+python3 devops/verify_mtls.py "$envname"

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Local safeguard for this clone. GitHub branch rules remain authoritative.
+while read -r local_ref local_oid remote_ref remote_oid
+do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "main est réservée aux fusions sur GitHub. Poussez une branche et ouvrez une pull request." >&2
+    exit 1
+  fi
+done
+exit 0

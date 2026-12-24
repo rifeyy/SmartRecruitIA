@@ -7,12 +7,12 @@ apiVersion: v1
 kind: ConfigMap
 metadata: {name: app}
 data:
-  DB_URL: jdbc:postgresql://db:5432/smartrecruit
+  DB_URL: jdbc:postgresql://127.0.0.1:5432/smartrecruit
   DB_USER: sr
   METRICS_PORT: "9091"
   APP_CORS_ALLOWED_ORIGINS: "{{ ternary "https" "http" .Values.tls }}://{{ .Values.host }}"
   {{- if ne .Values.environment "prod" }}
-  SMTP_HOST: mail
+  SMTP_HOST: "127.0.0.1"
   SMTP_PORT: "1025"
   SMTP_FROM: qa@smartrecruit.test
   SMTP_AUTH: "false"
@@ -35,13 +35,21 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: {{ $name }}}
+metadata:
+  name: {{ $name }}
+  {{- if eq $name "web" }}
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: "{{ $.Release.Namespace }}-sr-web@kubernetescrd"
+  {{- end }}
 spec:
   selector: {app: {{ $name }}}
   ports:
     - {name: main, port: {{ $port }}}
+    - {name: mtls, port: {{ add 20000 $port }}}
     {{- if eq $name "api" }}
     - {name: metrics, port: 9091}
+    - {name: mtls-metrics, port: 29091}
     {{- end }}
     {{- if eq $name "mail" }}
     - {name: inbox, port: 8025}
@@ -70,6 +78,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
         fsGroup: {{ if eq $name "db" }}999{{ else }}10001{{ end }}
       volumes:
+        {{- include "sr.mesh.volumes" $name | nindent 8 }}
         - {name: tmp, emptyDir: {}}
         {{- if eq $name "api" }}
         - {name: cv, persistentVolumeClaim: {claimName: cv}}
@@ -77,11 +86,12 @@ spec:
         - {name: db, persistentVolumeClaim: {claimName: db}}
         - {name: socket, emptyDir: {}}
         {{- end }}
-      {{- if eq $name "api" }}
       initContainers:
+        {{- include "sr.mesh.proxy" $ | nindent 8 }}
+        {{- if eq $name "api" }}
         - name: wait-db
           image: postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
-          command: ["sh", "-ec", "until pg_isready -h db -U sr -d smartrecruit; do sleep 3; done"]
+          command: ["sh", "-ec", "until pg_isready -h 127.0.0.1 -U sr -d smartrecruit; do sleep 3; done"]
           securityContext:
             runAsUser: 999
             runAsNonRoot: true
@@ -124,7 +134,7 @@ spec:
           args:
             - |
               dns=$(awk '/^nameserver/{print $2;exit}' /etc/resolv.conf)
-              sed "s/127.0.0.11/$dns/;s/api:18080/api.{{ $.Release.Namespace }}.svc.cluster.local:18080/" /etc/nginx/nginx.conf > /tmp/nginx.conf
+              sed "s/127.0.0.11/$dns/;s/api:18080/127.0.0.1:18080/" /etc/nginx/nginx.conf > /tmp/nginx.conf
               exec nginx -c /tmp/nginx.conf -g 'daemon off;'
             {{- end }}
           startupProbe:
@@ -178,4 +188,4 @@ spec:
         paths:
           - path: /
             pathType: Prefix
-            backend: {service: {name: web, port: {number: 8080}}}
+            backend: {service: {name: web, port: {number: 28080}}}

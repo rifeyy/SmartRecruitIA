@@ -1,0 +1,60 @@
+{{- $ports := dict "web" (list 8080) "api" (list 18080 9091) "db" (list 5432) "mail" (list 1025) "metrics" (list 9090) "alerts" (list 9093) "probe" (list 9115) "loki" (list 3100) "grafana" (list) "alloy" (list) }}
+{{- $links := dict "web" (dict "api" 18080) "api" (dict "db" 5432) "probe" (dict "web" 8080) "metrics" (dict "probe" 9115 "api" 9091 "alerts" 9093) "alloy" (dict "loki" 3100) "grafana" (dict "metrics" 9090 "loki" 3100) }}
+{{- if ne .Values.environment "prod" }}
+{{- $_ := set $links.api "mail" 1025 }}
+{{- $_ := set $links "alerts" (dict "mail" 1025) }}
+{{- end }}
+{{- range $name, $in := $ports }}
+{{- if or $.Values.monitoring (has $name (list "db" "mail" "api" "web")) }}
+{{- if not (and (eq $name "mail") (eq $.Values.environment "prod")) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: mesh-{{ $name }}}
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/stream.pid;
+    error_log stderr warn;
+    events { worker_connections 512; }
+    stream {
+      ssl_protocols TLSv1.2 TLSv1.3;
+      ssl_certificate /pki/tls.crt;
+      ssl_certificate_key /pki/tls.key;
+      ssl_client_certificate /pki/ca.crt;
+      ssl_verify_client on;
+      proxy_ssl_certificate /pki/tls.crt;
+      proxy_ssl_certificate_key /pki/tls.key;
+      proxy_ssl_trusted_certificate /pki/ca.crt;
+      proxy_ssl_verify on;
+      proxy_ssl_server_name on;
+      proxy_ssl_protocols TLSv1.2 TLSv1.3;
+      proxy_connect_timeout 5s;
+      proxy_timeout 1h;
+      {{- range $port := $in }}
+      server {
+        listen {{ add 20000 $port }} ssl;
+        proxy_pass 127.0.0.1:{{ $port }};
+      }
+      {{- end }}
+      {{- range $target, $port := get $links $name | default dict }}
+      server {
+        listen 127.0.0.1:{{ $port }};
+        proxy_ssl on;
+        proxy_ssl_name {{ $target }}.{{ $.Release.Namespace }}.svc.cluster.local;
+        proxy_pass {{ $target }}.{{ $.Release.Namespace }}.svc.cluster.local:{{ add 20000 $port }};
+      }
+      {{- end }}
+    }
+{{- end }}
+{{- end }}
+{{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata: {name: sr-web}
+spec:
+  serverName: web.{{ .Release.Namespace }}.svc.cluster.local
+  rootCAsSecrets: [mesh-ca]
+  certificatesSecrets: [identity-ingress]
+  disableHTTP2: true
