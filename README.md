@@ -6,10 +6,10 @@
   <p>React · TypeScript · Spring Boot · Java 17 · PostgreSQL · Gemini · Docker</p>
   <p><a href="#aperçu">Aperçu</a> · <a href="#démarrage">Démarrage</a> · <a href="#devops-et-livraison">CI/CD</a> · <a href="#architecture">Architecture</a> · <a href="#validation">Validation</a> · <a href="docs/SECURITY.md">Sécurité</a></p>
   <p>
-    <a href="https://github.com/zakariaeshabi/SmartRecruitIA/actions/workflows/ci.yml?query=branch%3Adevops"><img src="https://github.com/zakariaeshabi/SmartRecruitIA/actions/workflows/ci.yml/badge.svg?branch=devops" alt="État du workflow DevOps" /></a>
-    · <a href="https://github.com/zakariaeshabi/SmartRecruitIA/blob/devops/docs/DEVOPS.md">Guide DevOps</a>
-    · <a href="https://github.com/zakariaeshabi/SmartRecruitIA/tree/devops">Branche devops</a>
-    · <a href="https://github.com/zakariaeshabi/SmartRecruitIA/actions/runs/50541521759">Exécution de référence</a>
+    <a href="https://github.com/rifeyy/SmartRecruitIA/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/rifeyy/SmartRecruitIA/actions/workflows/ci.yml/badge.svg?branch=main" alt="État du workflow DevOps" /></a>
+    · <a href="https://github.com/rifeyy/SmartRecruitIA/blob/main/docs/DEVOPS.md">Guide DevOps</a>
+    · <a href="https://github.com/rifeyy/SmartRecruitIA/tree/devops/ci-cd">Branche devops/ci-cd</a>
+    · <a href="https://github.com/rifeyy/SmartRecruitIA/actions">Historique CI</a>
   </p>
 </div>
 
@@ -18,8 +18,8 @@
 | Objectif | Services à lancer | Accès local |
 |---|---|---|
 | Développer ou présenter le PFA | Docker Desktop pour PostgreSQL, puis **SmartRecruitIA** dans IntelliJ | [Application](http://127.0.0.1:5173/login) |
-| Démontrer la livraison sur la [branche devops](https://github.com/zakariaeshabi/SmartRecruitIA/tree/devops) | Docker Compose via le script de préproduction | [Site de test](http://127.0.0.1:15174/login) et [Mailpit](http://127.0.0.1:18026) |
-| Observer la préproduction | Profil de supervision de la branche devops | [Grafana](http://127.0.0.1:13000/d/smartrecruit) et [Prometheus](http://127.0.0.1:19090/alerts) |
+| Démontrer la livraison sur la [branche devops/ci-cd](https://github.com/rifeyy/SmartRecruitIA/tree/devops/ci-cd) | Docker Compose via le script de préproduction | [Site de test](http://127.0.0.1:15174/login) et [Mailpit](http://127.0.0.1:18026) |
+| Observer la préproduction | Profil de supervision de la branche devops/ci-cd | [Grafana](http://127.0.0.1:13000/d/smartrecruit) et [Prometheus](http://127.0.0.1:19090/alerts) |
 
 **Un seul environnement suffit.** Chaque base conserve ses propres comptes et ses CV. Si la connexion échoue, vérifier d’abord le port du site. La préproduction utilise Mailpit pour les codes et désactive les appels externes à Gemini.
 
@@ -61,7 +61,9 @@ Les captures ci-dessous utilisent des données de démonstration. Les comptes, m
 
 ## DevOps et livraison
 
-La branche [devops](https://github.com/zakariaeshabi/SmartRecruitIA/tree/devops) reprend le PFA et ajoute le [workflow GitHub Actions](https://github.com/zakariaeshabi/SmartRecruitIA/blob/devops/.github/workflows/ci.yml). Le [guide de déploiement](https://github.com/zakariaeshabi/SmartRecruitIA/blob/devops/docs/DEVOPS.md) décrit la préparation du JAR et du site React, la configuration de la supervision et le retour à une révision précédente.
+**[Dossier EMSI, architecture, Kubernetes, AWS et démonstration](docs/EMSI.md)** · Démonstration sur le PC configuré avec `python devops/demo.py`. Nouveau laboratoire avec `python devops/lab.py up`. Les prérequis figurent dans le dossier.
+
+La branche [devops](https://github.com/rifeyy/SmartRecruitIA/tree/devops/ci-cd) reprend le PFA et ajoute le [workflow GitHub Actions](https://github.com/rifeyy/SmartRecruitIA/blob/main/.github/workflows/ci.yml). Le [guide de déploiement](https://github.com/rifeyy/SmartRecruitIA/blob/main/docs/DEVOPS.md) décrit la préparation du JAR et du site React, la configuration de la supervision et le retour à une révision précédente.
 
 ~~~mermaid
 flowchart LR
@@ -70,12 +72,13 @@ flowchart LR
     F["React et TypeScript"] --> D
     D --> P["Chrome et redémarrage"]
     P --> T["Trivy et CycloneDX"]
-    T -->|Push autorisé| R["Registre GHCR"]
+    T --> K["K3s avec Helm"]
+    K -->|Push autorisé| R["Registre GHCR"]
     R -->|Révision choisie| S["Préproduction locale"]
     S --> M["Prometheus et Grafana"]
 ~~~
 
-Après avoir compilé les deux composants **sur la branche devops**, lancer ces commandes depuis la racine du projet.
+Après avoir compilé les deux composants **sur la branche devops/ci-cd**, lancer ces commandes depuis la racine du projet.
 
 ~~~powershell
 node devops/stage.mjs up
@@ -85,9 +88,9 @@ node devops/stage.mjs status
 
 La commande `node devops/stage.mjs check` lance une recette isolée et éphémère. Pour arrêter la démonstration en conservant ses volumes, utiliser `node devops/stage.mjs down`.
 
-Lors de [l’exécution du 19 décembre 2026](https://github.com/zakariaeshabi/SmartRecruitIA/actions/runs/50541521759), les cinq tâches ont réussi sur la révision `d2956cf`. Le registre a reçu les deux images testées. Trivy n’a signalé aucune alerte élevée ou critique sur ces images lors de ce contrôle. Une demande de fusion vérifie le code sans publier d’images. Le choix de la révision à déployer en préproduction reste manuel.
+Le [journal Actions](https://github.com/rifeyy/SmartRecruitIA/actions) réunit les résultats par commit. Les images GHCR ont le même identifiant de révision. Le [rapport individuel](docs/EMSI.md) distingue la base applicative, les ajouts et les limites du laboratoire.
 
-**Paquets GitHub Container Registry** · [API](https://github.com/zakariaeshabi/SmartRecruitIA/pkgs/container/smartrecruitia-api) · [Site web](https://github.com/zakariaeshabi/SmartRecruitIA/pkgs/container/smartrecruitia-web)
+**Paquets GitHub Container Registry** · [API](https://github.com/rifeyy/SmartRecruitIA/pkgs/container/smartrecruitia-api) · [Site web](https://github.com/rifeyy/SmartRecruitIA/pkgs/container/smartrecruitia-web)
 
 ## Démarrage
 
@@ -100,7 +103,7 @@ Lors de [l’exécution du 19 décembre 2026](https://github.com/zakariaeshabi/S
 ### Installation locale
 
 ~~~powershell
-git clone --branch devops https://github.com/zakariaeshabi/SmartRecruitIA.git
+git clone --branch main https://github.com/rifeyy/SmartRecruitIA.git
 cd SmartRecruitIA
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Configure-SmartRecruit.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-SmartRecruit.ps1
@@ -225,7 +228,7 @@ Le score mesure une couverture textuelle, pas la compétence globale, la personn
 
 ## Validation
 
-**51 tests distincts réussis le 19 décembre 2026** sur la [révision d2956cf](https://github.com/zakariaeshabi/SmartRecruitIA/commit/d2956cf5aa11b9ff14c4bc76f186af17fdfff674) de la branche devops.
+**51 tests distincts réussis le 19 décembre 2026** sur la [révision historique d2956cf](https://github.com/zakariaeshabi/SmartRecruitIA/commit/d2956cf5aa11b9ff14c4bc76f186af17fdfff674) de la base initiale.
 
 | Suite | Résultat | Périmètre |
 |---|---:|---|
@@ -278,4 +281,4 @@ Le [rapport LaTeX](rapport/main.tex), sa [version en un seul fichier](rapport/Ra
 
 ## Autres projets
 
-[SmartRecruit IA](https://github.com/zakariaeshabi/SmartRecruitIA) · [SmartParking Android](https://github.com/zakariaeshabi/SmartParking-project) · [API SmartParking](https://github.com/zakariaeshabi/smartparking-backend) · [Med-RDV](https://github.com/zakariaeshabi/Med-RDV) · [EMSI Connect](https://github.com/zakariaeshabi/EMSI_Connect_Supabase) · [Prototype Flutter](https://github.com/zakariaeshabi/Trying_flutter)
+[SmartRecruit IA](https://github.com/rifeyy/SmartRecruitIA) · [SmartParking Android](https://github.com/zakariaeshabi/SmartParking-project) · [API SmartParking](https://github.com/zakariaeshabi/smartparking-backend) · [Med-RDV](https://github.com/zakariaeshabi/Med-RDV) · [EMSI Connect](https://github.com/zakariaeshabi/EMSI_Connect_Supabase) · [Prototype Flutter](https://github.com/zakariaeshabi/Trying_flutter)

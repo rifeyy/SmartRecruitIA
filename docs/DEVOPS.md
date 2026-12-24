@@ -2,7 +2,9 @@
 
 Le même dépôt contient l’application du PFA et sa chaîne de livraison. Le parcours habituel dans IntelliJ reste disponible. Pour une démonstration sans données personnelles, utiliser la préproduction Docker.
 
-[Exécutions GitHub Actions](https://github.com/zakariaeshabi/SmartRecruitIA/actions/workflows/ci.yml?query=branch%3Adevops) · [Workflow](../.github/workflows/ci.yml) · [Orchestration](../compose.devops.yml) · [Supervision](../devops/monitoring/)
+[Exécutions GitHub Actions](https://github.com/rifeyy/SmartRecruitIA/actions/workflows/ci.yml?query=branch%3Amain) · [Workflow](../.github/workflows/ci.yml) · [Orchestration](../compose.devops.yml) · [Supervision](../devops/monitoring/)
+
+Voir aussi [le rapport EMSI et les commandes Kubernetes](EMSI.md). Ce guide décrit le parcours Docker Compose. Les mesures JVM, Loki et Alertmanager sont disponibles dans le déploiement Kubernetes supervisé.
 
 ## Du commit à la livraison
 
@@ -29,14 +31,14 @@ flowchart LR
 | Intégration | Gitleaks analyse les sources. Maven exécute les tests avec PostgreSQL réel dans Testcontainers. Le frontend passe l’audit npm, le lint, le typage, les tests de démarrage et la compilation. |
 | Déploiement continu de test | Chaque exécution réussie des étapes précédentes installe le JAR et le site compilé dans deux images. Docker Compose démarre une pile éphémère sur le runner GitHub. |
 | Recette | Chrome parcourt les espaces candidat et recruteur. Un compte synthétique vérifié via Mailpit retrouve sa session après arrêt et redémarrage de PostgreSQL, de l’API et du site. Seuls les volumes créés pour cet essai sont détruits. |
-| Contrôle des images | L’artefact **inventaires-et-controles** contient deux nomenclatures CycloneDX et deux rapports Trivy. Une alerte critique avec correctif bloque la publication. Le résumé distingue les niveaux élevé et critique. |
-| Livraison continue | Sur un push validé vers `main` ou `devops` du dépôt d’origine, un job dédié contrôle la somme SHA-256 de l’archive et publie les images déjà testées. Une pull request ou une exécution manuelle ne publie aucune image. |
+| Contrôle des images | L’artefact **inventaires-et-controles** contient deux nomenclatures CycloneDX et deux rapports Trivy. Toute alerte critique bloque la publication. Le résumé distingue les niveaux élevé et critique. |
+| Livraison continue | Sur un push validé vers `main` ou `devops` de `rifeyy/SmartRecruitIA`, un job dédié contrôle la somme SHA-256 de l’archive et publie les images déjà testées. Une pull request ou une exécution manuelle ne publie aucune image. |
 
 Le travail de livraison est le seul à demander le droit `packages: write`. Il utilise le jeton temporaire de GitHub Actions. Les Dockerfiles utilisent des images de base référencées par empreinte, puis mettent à jour leurs paquets système. Les sources locales privées sont exclues des contextes Docker par les deux fichiers `.dockerignore`. Les rapports CI excluent les traces de navigation, les codes de confirmation et les fichiers de configuration privés.
 
 ## Démonstration en trois minutes
 
-1. Dans **Actions**, ouvrir **SmartRecruit CI/CD** sur la branche `devops`. Montrer les trois jobs parallèles puis le déploiement de test. Dans le résumé, montrer les résultats JUnit et Trivy.
+1. Dans **Actions**, ouvrir **SmartRecruit CI/CD** sur la branche `main`. Montrer les quatre jobs parallèles puis le déploiement de test. Dans le résumé, montrer les résultats JUnit et Trivy.
 2. Sur le PC de soutenance, lancer les commandes suivantes dans le terminal IntelliJ à la racine du projet. Elles utilisent les compilations locales existantes. Pour un nouveau clone, suivre la section suivante.
 
 ~~~powershell
@@ -45,7 +47,7 @@ node devops/stage.mjs monitor
 ~~~
 
 3. Ouvrir [l’application de test](http://127.0.0.1:15174/login). Créer un compte avec une adresse fictive, puis lire le code dans [Mailpit](http://127.0.0.1:18026). Les emails restent sur le PC. L’IA externe est désactivée dans cet environnement.
-4. Afficher [Grafana](http://127.0.0.1:13000/d/smartrecruit) et [les règles Prometheus](http://127.0.0.1:19090/alerts). Les sondes contrôlent toutes les dix secondes la page de connexion et le trajet Nginx → Spring Boot → PostgreSQL. La disponibilité et le 95ᵉ percentile de latence portent sur cinq minutes. Une minute d’échec déclenche une alerte locale. Une latence API supérieure à deux secondes pendant deux minutes déclenche un avertissement.
+4. Afficher [Grafana](http://127.0.0.1:13000/d/smartrecruit) et [les règles Prometheus](http://127.0.0.1:19090/alerts). Les sondes contrôlent toutes les dix secondes la page de connexion et le trajet Nginx → Spring Boot → PostgreSQL. La disponibilité et le 95ᵉ percentile de latence portent sur cinq minutes. Une minute d’échec déclenche une alerte locale. Une latence API supérieure à 300 ms pendant deux minutes déclenche un avertissement.
 5. Revenir dans **Docker Desktop**. Montrer les services sous `smartrecruitia-devops` et la séparation avec la base `smartrecruitia-db` du PFA.
 
 ## Nouveau clone et vérification complète
@@ -53,7 +55,7 @@ node devops/stage.mjs monitor
 La compilation et les tests locaux nécessitent Git, Java 17, Node.js 24 avec npm, Docker Desktop en mode Linux avec Compose v2 récent et Google Chrome. Aucune clé Google ni configuration Gmail n’est nécessaire pour la préproduction.
 
 ~~~powershell
-git clone --branch devops https://github.com/zakariaeshabi/SmartRecruitIA.git
+git clone --branch main https://github.com/rifeyy/SmartRecruitIA.git
 cd SmartRecruitIA
 Push-Location backend
 .\mvnw.cmd -B -ntp verify
@@ -83,7 +85,7 @@ Les ports publiés sont liés à `127.0.0.1`. Les API et bases de test restent i
 
 Depuis le résumé d’un **push réussi**, copier la commande de déploiement contenant les 40 caractères du commit. Elle télécharge la paire API et web portant la même révision. Elle ne recompile rien. Si les paquets sont privés, se connecter à `ghcr.io` avec un compte autorisé à les lire. Ne placer aucun jeton dans une commande versionnée.
 
-- `node devops/stage.mjs deploy <SHA_COMPLET>` déploie les images `ghcr.io/zakariaeshabi/smartrecruitia-{api,web}:sha-<SHA_COMPLET>` dans la préproduction locale.
+- `node devops/stage.mjs deploy <SHA_COMPLET>` déploie les images `ghcr.io/rifeyy/smartrecruitia-{api,web}:sha-<SHA_COMPLET>` dans la préproduction locale.
 - `node devops/stage.mjs status` affiche les conteneurs et vérifie le site, l’API, PostgreSQL et Mailpit.
 - `node devops/stage.mjs down` arrête la démonstration et sa supervision en conservant les volumes métier. Le projet Docker du PFA reste indépendant.
 
