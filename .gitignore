@@ -128,3 +128,6 @@ Thumbs.db
 *.pem
 *.retry
 *.tfbackend
+
+__pycache__/
+*.pyc

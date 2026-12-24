@@ -2,6 +2,19 @@
 
 Le dépôt personnel [rifeyy/SmartRecruitIA](https://github.com/rifeyy/SmartRecruitIA) dérive du [projet de Zakariae SHABI](https://github.com/zakariaeshabi/SmartRecruitIA). L’historique conserve ses commits. La base comprenait Spring Boot, React, Docker Compose, les tests et une première chaîne GitHub Actions. Le travail d’intégration présenté ici ajoute notamment la couverture, l’analyse statique, le déploiement Kubernetes, le modèle AWS et les contrôles de supervision avec assistance de Codex. Vérifier avec l’encadrant la recevabilité de la base et les règles de travail individuel avant remise.
 
+## Contrôle des livrables EMSI
+
+[Rapport PDF des essais](Rapport-DevOps.pdf) · [Livraison de référence](https://github.com/rifeyy/SmartRecruitIA/actions/runs/51654475784)
+
+| Critère, page 23 | Éléments vérifiables | Limite |
+|---|---|---|
+| Dépôt Git | README, historique, branches main et devops/ci-cd | Protection de main indisponible sur ce forfait privé |
+| Pipeline CI/CD | Tests, JaCoCo, Semgrep, Gitleaks, Trivy, images GHCR et recette K3s | Alerte HIGH sur jjwt-impl lors de la recette de référence |
+| Infrastructure | Laboratoire automatisé, module Terraform et playbook Ansible | AWS simulé, exécution réelle non validée |
+| Application | Recette et production simulées, restauration Helm chronométrée | Aucun domaine de production public |
+| Observabilité | Prometheus, Grafana, Loki, trois règles testées, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
+| Documentation | Architecture, guide, rapport PDF et scénario de soutenance | Valider la réutilisation de la base applicative avec le professeur |
+
 ## Architecture et choix
 
 ~~~mermaid
@@ -31,6 +44,12 @@ Les jobs de validation peuvent lire le dépôt. Seul le job de publication obtie
 ## Démonstration sur le PC préparé
 
 Démarrer Docker Desktop. Dans le terminal IntelliJ à la racine, exécuter `python devops/demo.py`. Le script vérifie le contexte K3d local, réactive le cluster du TP si nécessaire et ouvre les redirections sur la boucle locale. Entrée ferme les redirections. Le cluster sr-emsi du TP conserve ses volumes. Pour le suspendre sur ce poste, utiliser `.\.smartrecruit\tools\k3d.exe cluster stop sr-emsi`. Les exécutables, certificats de test et accès Kubernetes ne font pas partie du dépôt.
+
+### Vérifier une démonstration déjà lancée
+
+Depuis un second terminal, lancer `python devops/verify_demo.py`. Le test lit la page de connexion, la santé de l’API, les deux services Mailpit, le tableau Grafana, les sondes Web et API et la collecte Spring. Il renvoie un code non nul en cas d’échec et ne consulte pas le contenu des messages.
+
+Pour exécuter le serveur de redirection sans saisie interactive, utiliser `python devops/demo.py --serve`. Lancer `python devops/demo.py --stop` dans un second terminal pour fermer ces redirections. Le cluster et ses volumes sont conservés. Ne pas lancer deux instances sur les mêmes ports.
 
 ## Recréer le laboratoire local
 
