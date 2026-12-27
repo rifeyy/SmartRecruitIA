@@ -1,7 +1,7 @@
 {{- if not (has .Values.environment (list "dev" "recette" "prod")) }}{{ fail "invalid environment" }}{{ end }}
 {{- if ne .Release.Namespace (printf "sr-%s" .Values.environment) }}{{ fail "namespace must match environment" }}{{ end }}
 {{- if eq .Values.environment "prod" }}
-{{- if or (not .Values.tls) (not (regexMatch "^sha-[a-f0-9]{40}$" .Values.tag)) (not .Values.monitoring) }}{{ fail "production requires TLS, monitoring and a commit SHA" }}{{ end }}
+{{- if or (not .Values.tls) (not (regexMatch "^sha-[a-f0-9]{40}(-arm64)?$" .Values.tag)) (not .Values.monitoring) }}{{ fail "production requires TLS, monitoring and a commit SHA" }}{{ end }}
 {{- end }}
 {{- $origins := printf "%s://%s" (ternary "https" "http" .Values.tls) .Values.host }}
 {{- if .Values.vercelOrigin }}

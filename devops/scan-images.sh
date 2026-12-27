@@ -4,8 +4,13 @@ out=devops-reports
 mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -f "$tmp/trivy.tar.gz" "$tmp/trivy"; rmdir "$tmp"' EXIT
-curl -fsSL --retry 3 https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o "$tmp/trivy.tar.gz"
-echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  $tmp/trivy.tar.gz" | sha256sum --check
+case "$(uname -m)" in
+  x86_64) platform=64bit; digest=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
+  aarch64) platform=ARM64; digest=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;;
+  *) exit 2 ;;
+esac
+curl -fsSL --retry 3 "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-${platform}.tar.gz" -o "$tmp/trivy.tar.gz"
+echo "$digest  $tmp/trivy.tar.gz" | sha256sum --check
 tar -xzf "$tmp/trivy.tar.gz" -C "$tmp" trivy
 for service in api web; do
   image="smartrecruitia-${service}:check"

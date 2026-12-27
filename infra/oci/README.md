@@ -12,6 +12,6 @@ Le plan crée un réseau isolé et une VM ARM Ubuntu avec un disque de démarrag
 
 ## Mise en service
 
-Le déploiement de production requiert des images ARM64 construites à partir du JAR et du frontend testés, un DNS, un certificat valide, le compte SMTP et un accès en lecture au registre privé. Les images CI amd64 seules ne suffisent pas. Le chart utilise son propre PostgreSQL persistant par défaut et ne migre aucune donnée Supabase.
+Le déploiement de production requiert des images ARM64 construites à partir du JAR et du frontend testés, un DNS, un certificat valide, le compte SMTP et un accès en lecture au registre privé. Utiliser IMAGE_ARCH=arm64 avec devops/release.sh pour sélectionner les tags sha-<commit>-arm64 après la livraison des deux architectures sur main. Le chart utilise son propre PostgreSQL persistant par défaut et ne migre aucune donnée Supabase.
 
 Définir `VERCEL_ORIGIN=https://smart-recruit-ia.vercel.app` pour devops/release.sh. Contrôler /api/health, le prévol OPTIONS depuis Vercel, la persistance des volumes et le renouvellement TLS avant de définir VITE_API_ORIGIN. Garder le mode démo tant que l’API complète est indisponible.
