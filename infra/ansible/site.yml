@@ -9,6 +9,13 @@
     - name: Attendre SSH
       ansible.builtin.wait_for_connection:
         timeout: 300
+    - name: Identifier l’architecture du serveur
+      ansible.builtin.setup:
+        gather_subset: ['!all', 'min']
+        filter: ansible_architecture
+    - name: Vérifier la compatibilité K3s
+      ansible.builtin.assert:
+        that: ansible_facts.architecture in ['x86_64', 'aarch64']
     - name: Installer les dépendances
       ansible.builtin.apt:
         name: [ca-certificates, curl, apparmor, open-iscsi]
@@ -17,8 +24,8 @@
         cache_valid_time: 86400
     - name: Installer le binaire K3s vérifié
       ansible.builtin.get_url:
-        url: "{{ source }}/k3s"
-        checksum: "sha256:{{ source }}/sha256sum-amd64.txt"
+        url: "{{ source }}/{{ 'k3s-arm64' if ansible_facts.architecture == 'aarch64' else 'k3s' }}"
+        checksum: "sha256:{{ source }}/sha256sum-{{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}.txt"
         dest: /usr/local/bin/k3s
         mode: '0755'
       notify: Restart k3s

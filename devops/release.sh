@@ -7,6 +7,10 @@ revision=${2:?full commit SHA}
 [[ $envname =~ ^(dev|recette|prod)$ && $revision =~ ^[a-f0-9]{40}$ && $SITE_HOST =~ ^[a-z0-9.-]+$ ]] || exit 2
 ns=sr-$envname
 args=()
+if [[ -n ${VERCEL_ORIGIN:-} ]]; then
+  [[ $VERCEL_ORIGIN == https://smart-recruit-ia.vercel.app ]] || exit 2
+  args+=(--set-string "vercelOrigin=$VERCEL_ORIGIN")
+fi
 if [[ $envname == prod ]]; then
   [[ ${APPROVE_SHA:-} == "$revision" ]] || { echo "Approve the exact tested SHA"; exit 2; }
   args+=(--set-string "smtpServer=$SMTP_HOST:$SMTP_PORT" --set-string "smtpFrom=$SMTP_FROM"
