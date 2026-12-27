@@ -8,7 +8,7 @@ import { api } from "../api/client";
 import type { User } from "../types";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() =>
-    sessionStorage.getItem("token"),
+    import.meta.env.PUBLIC_DEMO ? null : sessionStorage.getItem("token"),
   );
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(!!token);

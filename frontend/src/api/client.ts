@@ -1,5 +1,4 @@
-// Keep credentials and API calls on the application origin.
-const BASE = "";
+const BASE = import.meta.env.VITE_API_ORIGIN || "";
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -14,6 +13,7 @@ async function request(
   file?: File,
   binary = false,
 ) {
+  if (import.meta.env.PUBLIC_DEMO) throw new Error("Démo hors connexion");
   const headers: Record<string, string> = {};
   const token = sessionStorage.getItem("token");
   if (token) headers.Authorization = "Bearer " + token;
