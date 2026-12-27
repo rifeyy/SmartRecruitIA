@@ -1,7 +1,12 @@
 {{- if not (has .Values.environment (list "dev" "recette" "prod")) }}{{ fail "invalid environment" }}{{ end }}
 {{- if ne .Release.Namespace (printf "sr-%s" .Values.environment) }}{{ fail "namespace must match environment" }}{{ end }}
 {{- if eq .Values.environment "prod" }}
-{{- if or (not .Values.tls) (not (regexMatch "^sha-[a-f0-9]{40}$" .Values.tag)) (not .Values.monitoring) }}{{ fail "production requires TLS, monitoring and a commit SHA" }}{{ end }}
+{{- if or (not .Values.tls) (not (regexMatch "^sha-[a-f0-9]{40}(-arm64)?$" .Values.tag)) (not .Values.monitoring) }}{{ fail "production requires TLS, monitoring and a commit SHA" }}{{ end }}
+{{- end }}
+{{- $origins := printf "%s://%s" (ternary "https" "http" .Values.tls) .Values.host }}
+{{- if .Values.vercelOrigin }}
+{{- if or (not .Values.tls) (ne .Values.vercelOrigin "https://smart-recruit-ia.vercel.app") }}{{ fail "Vercel requires TLS and the exact SmartRecruitIA origin" }}{{ end }}
+{{- $origins = printf "%s,%s" $origins .Values.vercelOrigin }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap
@@ -10,7 +15,7 @@ data:
   DB_URL: jdbc:postgresql://127.0.0.1:5432/smartrecruit
   DB_USER: sr
   METRICS_PORT: "9091"
-  APP_CORS_ALLOWED_ORIGINS: "{{ ternary "https" "http" .Values.tls }}://{{ .Values.host }}"
+  APP_CORS_ALLOWED_ORIGINS: {{ $origins | quote }}
   {{- if ne .Values.environment "prod" }}
   SMTP_HOST: "127.0.0.1"
   SMTP_PORT: "1025"
@@ -69,6 +74,9 @@ spec:
   template:
     metadata:
       labels: {app: {{ $name }}, tier: application}
+      {{- if eq $name "api" }}
+      annotations: {origins-hash: {{ $origins | sha256sum | quote }}}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- if $.Values.pullSecret }}

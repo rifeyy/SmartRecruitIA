@@ -4,6 +4,7 @@ prefix: smartrecruitia
 tag: emsi
 pullSecret: ""
 tls: false
+vercelOrigin: ""
 monitoring: false
 storage: 2Gi
 replicas: 1

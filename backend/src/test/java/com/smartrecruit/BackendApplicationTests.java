@@ -39,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
     "app.openai.api-key=",
     "app.mail.from=tests@smartrecruit.test",
     "app.upload.dir=target/test-uploads",
+    "app.cors.allowed-origins=http://127.0.0.1:5173,https://smart-recruit-ia.vercel.app",
   }
 )
 @Testcontainers
@@ -197,6 +198,22 @@ class BackendApplicationTests {
       var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/health"))
         .header("Origin", origin.getKey()).GET().build();
       assertEquals(origin.getValue(), client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+  }
+
+  @Test
+  void vercelPreflightOnlyAcceptsTheConfiguredSite() throws Exception {
+    String site = "https://smart-recruit-ia.vercel.app";
+    for (String origin : List.of(site, site + ".invalid", "https://untrusted.vercel.app")) {
+      var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/auth/login"))
+        .header("Origin", origin)
+        .header("Access-Control-Request-Method", "POST")
+        .header("Access-Control-Request-Headers", "authorization,content-type")
+        .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+      var result = client.send(request, HttpResponse.BodyHandlers.discarding());
+      assertEquals(origin.equals(site) ? 200 : 403, result.statusCode());
+      assertEquals(origin.equals(site) ? Optional.of(site) : Optional.empty(),
+        result.headers().firstValue("Access-Control-Allow-Origin"));
     }
   }
 
