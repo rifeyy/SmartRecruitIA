@@ -20,3 +20,6 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: probe:9115
+  - job_name: spring
+    metrics_path: /actuator/prometheus
+    static_configs: [{targets: ['api:9091']}]

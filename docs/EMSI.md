@@ -12,7 +12,7 @@ Le dépôt personnel [rifeyy/SmartRecruitIA](https://github.com/rifeyy/SmartRecr
 | Pipeline CI/CD | Tests, JaCoCo, Semgrep, Gitleaks, Trivy, images GHCR et recette K3s | Ancienne dépendance jjwt-impl retirée, vérifier le dernier rapport Trivy |
 | Infrastructure | Laboratoire automatisé, module Terraform et playbook Ansible | AWS simulé, exécution réelle non validée |
 | Application | Recette et production simulées, restauration Helm chronométrée | Catalogue Vercel public, API Java limitée au laboratoire |
-| Observabilité | Prometheus, Grafana, Loki, quatre règles dont trois testées, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
+| Observabilité | Prometheus, Grafana, Loki, quatre règles testées par promtool, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
 | Documentation | Architecture, guide, rapport PDF et scénario de soutenance | Valider la réutilisation de la base applicative avec le professeur |
 
 ## Architecture et choix
