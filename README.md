@@ -61,6 +61,8 @@ Les captures ci-dessous utilisent des données de démonstration. Les comptes, m
 
 ## DevOps et livraison
 
+[Catalogue Vercel](https://smart-recruit-ia.vercel.app/login) · [Rapport PDF](docs/Rapport-DevOps.pdf) · [Soutenance](docs/SOUTENANCE.md) · [Supabase](docs/Vercel-Supabase.md)
+
 **[Dossier EMSI, architecture, Kubernetes, AWS et démonstration](docs/EMSI.md)** · Démonstration sur le PC configuré avec `python devops/demo.py`. Nouveau laboratoire avec `python devops/lab.py up`. Les prérequis figurent dans le dossier.
 
 La branche [devops](https://github.com/rifeyy/SmartRecruitIA/tree/devops/ci-cd) reprend le PFA et ajoute le [workflow GitHub Actions](https://github.com/rifeyy/SmartRecruitIA/blob/main/.github/workflows/ci.yml). Le [guide de déploiement](https://github.com/rifeyy/SmartRecruitIA/blob/main/docs/DEVOPS.md) décrit la préparation du JAR et du site React, la configuration de la supervision et le retour à une révision précédente.

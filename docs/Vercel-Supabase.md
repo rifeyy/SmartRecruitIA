@@ -1,5 +1,13 @@
 # Démonstration Vercel et PostgreSQL Supabase
 
+[Catalogue public](https://smart-recruit-ia.vercel.app/login) • [Scénario de soutenance](SOUTENANCE.md)
+
+La table public.sr_demo_offers est indépendante du schéma privé smartrecruit. La migration infra/demo-offers.sql a déjà été appliquée. Sur une nouvelle base uniquement, exécuter cette transaction une fois puis adapter l’URL et la clé publiable du composant DemoOffers.tsx. Ne jamais y mettre de clé secrète ou service_role. Les rôles anon et authenticated ont uniquement SELECT sur cette table. La règle published_only protège le brouillon 99. La recherche par ville se fait dans le navigateur.
+
+Exécuter python devops/verify_public.py pour tester le site et les quatre lignes, ou ajouter --db-only pour tester Supabase seul. Le test dépend du jeu de démonstration et doit être adapté si celui-ci change.
+
+## Configuration du site
+
 Importer le dépôt dans Vercel avec la racine `frontend`, le preset Vite et le build de vercel.json.
 Sans `VITE_API_ORIGIN`, le site montre uniquement des offres fictives, sans formulaire ni appel métier.
 Pour utiliser Spring, définir cette variable publique à l’origine HTTPS exacte de l’API, sans chemin ni slash final.

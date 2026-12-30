@@ -4,15 +4,15 @@ Le dépôt personnel [rifeyy/SmartRecruitIA](https://github.com/rifeyy/SmartRecr
 
 ## Contrôle des livrables EMSI
 
-[Rapport PDF des essais](Rapport-DevOps.pdf) · [Livraison de référence](https://github.com/rifeyy/SmartRecruitIA/actions/runs/51654475784)
+[Rapport PDF des essais](Rapport-DevOps.pdf) · [Livraison de référence](https://github.com/rifeyy/SmartRecruitIA/actions/runs/52155177811)
 
 | Critère, page 23 | Éléments vérifiables | Limite |
 |---|---|---|
 | Dépôt Git | README, historique, branches main et devops/ci-cd | Protection de main indisponible sur ce forfait privé |
 | Pipeline CI/CD | Tests, JaCoCo, Semgrep, Gitleaks, Trivy, images GHCR et recette K3s | Ancienne dépendance jjwt-impl retirée, vérifier le dernier rapport Trivy |
 | Infrastructure | Laboratoire automatisé, module Terraform et playbook Ansible | AWS simulé, exécution réelle non validée |
-| Application | Recette et production simulées, restauration Helm chronométrée | Aucun domaine de production public |
-| Observabilité | Prometheus, Grafana, Loki, trois règles testées, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
+| Application | Recette et production simulées, restauration Helm chronométrée | Catalogue Vercel public, API Java limitée au laboratoire |
+| Observabilité | Prometheus, Grafana, Loki, quatre règles dont trois testées, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
 | Documentation | Architecture, guide, rapport PDF et scénario de soutenance | Valider la réutilisation de la base applicative avec le professeur |
 
 ## Architecture et choix
