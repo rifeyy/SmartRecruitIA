@@ -1,0 +1,25 @@
+name: Recette HTTPS Azure
+on:
+  push:
+    branches: [devops/azure-terraform-ci]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: azure-smoke-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  health:
+    runs-on: ubuntu-slim
+    timeout-minutes: 4
+    steps:
+      - name: Vérifier la recette temporaire pendant sa durée de vie
+        shell: bash
+        run: |
+          set -eu
+          if (( $(date -u +%s) >= $(date -u -d '2027-01-01T08:14:04Z' +%s) )); then
+            echo "::warning::Recette expirée. Redéployer avant un nouveau test."
+            exit 78
+          fi
+          root='https://smartrecruitia-2c7be3b.spaincentral.cloudapp.azure.com'
+          curl -fsS --max-time 25 --retry 2 "$root/api/health" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"'
+          curl -fsS --max-time 25 --retry 2 "$root/login" | grep 'id="root"' >/dev/null
