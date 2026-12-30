@@ -1,5 +1,9 @@
 # SmartRecruitIA • Démonstration DevOps en huit minutes
 
+## Démonstration Azure
+
+Ouvrir [la recette](https://smartrecruitia-2c7be3b.spaincentral.cloudapp.azure.com/login) puis [la santé de Java](https://smartrecruitia-2c7be3b.spaincentral.cloudapp.azure.com/api/health). Présenter le profil fictif et les contrôles du fichier laboratoire/azure.txt. Les identifiants restent sur le PC, hors du dépôt. La [fiche Azure](../infra/azure/README.md) décrit la suppression programmée à partir du 1er janvier 2027 à 08 h 14 UTC. Après cette date, utiliser la recette locale et les preuves archivées.
+
 ## Recette fonctionnelle sur le PC préparé
 
 Démarrer avec `python devops/recette.py`. Sur ce poste, la commande relance les quatre conteneurs Docker Compose déjà installés et contrôle la santé des services. Utiliser `python devops/recette.py check` pour refaire les contrôles sans redémarrer ou `python devops/recette.py stop` pour arrêter ces quatre conteneurs sans supprimer leurs données. Un seul laboratoire peut utiliser ces ports à la fois.
@@ -50,6 +54,6 @@ Dans Grafana, choisir le tableau SmartRecruit et suivre la sonde, le temps de r�
 
 **Que garantit le mTLS ?** Chaque service contrôle l’identité du pair sur les liaisons configurées. Les appels de boucle locale et les sondes internes ont un périmètre différent. Il faut aussi renouveler les certificats.
 
-**Pourquoi le cloud reste-t-il partiel ?** Le périmètre retenu limite l’hébergement à Vercel et Supabase. Il manque une cible de calcul persistante pour Spring et K3s. Un plan Terraform simulé ne valide ni la création des ressources ni la seconde exécution Ansible.
+**Pourquoi le cloud reste-t-il partiel ?** La recette Azure a une durée limitée et utilise un seul nœud. La production permanente et la reconstruction complète restent à démontrer. Un plan Terraform simulé ne valide ni la création des ressources ni la seconde exécution Ansible.
 
 **Que faudrait-il avant ouverture aux candidats ?** Autorisation de réutilisation, protection des branches côté serveur, cluster géré ou administré, sauvegardes restaurées en test, rotation des certificats, audit des accès et mesure des objectifs de service.
