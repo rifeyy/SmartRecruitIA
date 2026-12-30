@@ -11,7 +11,7 @@ Le dépôt personnel [rifeyy/SmartRecruitIA](https://github.com/rifeyy/SmartRecr
 | Dépôt Git | README, historique, branches main et devops/ci-cd | Protection de main indisponible sur ce forfait privé |
 | Pipeline CI/CD | Tests, JaCoCo, Semgrep, Gitleaks, Trivy, images GHCR et recette K3s | Ancienne dépendance jjwt-impl retirée, vérifier le dernier rapport Trivy |
 | Infrastructure | Laboratoire automatisé, module Terraform et playbook Ansible | AWS simulé, exécution réelle non validée |
-| Application | Recette et production simulées, restauration Helm chronométrée | Catalogue Vercel public, API Java limitée au laboratoire |
+| Application | [Recette Azure HTTPS](../infra/azure/README.md), restauration chronométrée en local | Production simulée, recette temporaire |
 | Observabilité | Prometheus, Grafana, Loki, quatre règles testées par promtool, notifications Mailpit | Pas de mesure de disponibilité sur un mois |
 | Documentation | Architecture, guide, rapport PDF et scénario de soutenance | Valider la réutilisation de la base applicative avec le professeur |
 
