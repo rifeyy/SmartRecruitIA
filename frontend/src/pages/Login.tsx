@@ -1,3 +1,4 @@
+import DemoOffers from "./DemoOffers";
 import BrandMark from "../components/BrandMark";
 import { useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -14,36 +15,6 @@ import { useAuth } from "../context/auth";
 import { api, ApiError } from "../api/client";
 import "../product.css";
 type Mode = "login" | "register" | "verify" | "forgot" | "reset";
-const examples = [
-  { title: "Ingénieur DevOps", place: "Rabat · CDI", detail: "Automatiser les déploiements avec Terraform et Kubernetes." },
-  { title: "Développeur Java", place: "Casablanca · Stage PFE", detail: "Développer une API de recrutement avec Spring Boot et PostgreSQL." },
-];
-
-function DemoOffers() {
-  const [index, select] = useState(0);
-  const offer = examples[index];
-  return (
-    <div className="auth-card">
-      <span className="section-tag">DÉMO · OFFRES FICTIVES</span>
-      <h2>Explorer les offres</h2>
-      <p className="muted">Sélectionnez un poste pour découvrir sa mission.</p>
-      <div className="account-choices">
-        {examples.map(({ title }, i) => (
-          <button key={title} aria-pressed={i === index}
-            className={i === index ? "selected" : ""} onClick={() => select(i)}>
-            <BriefcaseBusiness size={22} /> {title}
-          </button>
-        ))}
-      </div>
-      <section aria-live="polite" style={{ marginBlock: "2rem" }}>
-        <h3>{offer.place}</h3>
-        <p>{offer.detail}</p>
-      </section>
-      <p className="muted">La connexion et le dépôt de CV sont désactivés dans cet aperçu.</p>
-    </div>
-  );
-}
-
 export default function Login() {
   const { user, login, acceptSession } = useAuth();
   const [mode, setMode] = useState<Mode>("login");

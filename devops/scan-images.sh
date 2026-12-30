@@ -18,7 +18,7 @@ for service in api web; do
   "$tmp/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --no-progress \
     --format json --output "$out/$service.vulns.json" "$image"
 done
-# Report all high and critical findings. Fail on critical issues with a published fix.
+# Report all high and critical findings. Fail on every critical issue.
 python3 - <<'PY' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 from pathlib import Path
 import json, sys
