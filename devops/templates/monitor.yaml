@@ -4,10 +4,7 @@ kind: ConfigMap
 metadata: {name: monitoring}
 data:
   prometheus.yml: |
-{{ .Files.Get "monitoring/prometheus.yml" | replace "probe:9115" "127.0.0.1:9115" | replace "web:8080" "127.0.0.1:8080" | indent 4 }}
-      - job_name: spring
-        metrics_path: /actuator/prometheus
-        static_configs: [{targets: ['127.0.0.1:9091']}]
+{{ .Files.Get "monitoring/prometheus.yml" | replace "probe:9115" "127.0.0.1:9115" | replace "web:8080" "127.0.0.1:8080" | replace "api:9091" "127.0.0.1:9091" | indent 4 }}
     alerting:
       alertmanagers:
         - static_configs: [{targets: ['127.0.0.1:9093']}]

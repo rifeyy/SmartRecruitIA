@@ -28,6 +28,7 @@ services:
       db: { condition: service_healthy }
       mail: { condition: service_started }
     environment:
+      METRICS_PORT: "9091"
       DB_URL: jdbc:postgresql://db:5432/smartrecruit_stage
       DB_USER: stage
       DB_PASSWORD: ${STAGE_DB_PASSWORD:?Use node devops/stage.mjs}

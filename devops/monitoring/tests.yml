@@ -9,7 +9,16 @@ tests:
         values: '0.45x20 0.2x40'
       - series: 'http_server_requests_seconds_count{status="503"}'
         values: '0+1x20 20x40'
+      - series: 'up{job="spring",instance="api:18080"}'
+        values: '0x20 1x40'
     alert_rule_test:
+      - {eval_time: 30s, alertname: MesuresAbsentes, exp_alerts: []}
+      - eval_time: 3m
+        alertname: MesuresAbsentes
+        exp_alerts:
+          - exp_labels: {severity: warning, job: spring, instance: "api:18080"}
+            exp_annotations: {summary: "Collecte Spring interrompue"}
+      - {eval_time: 8m, alertname: MesuresAbsentes, exp_alerts: []}
       - eval_time: 30s
         alertname: ServiceIndisponible
         exp_alerts: []

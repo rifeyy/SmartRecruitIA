@@ -1,5 +1,17 @@
 # SmartRecruitIA • Démonstration DevOps en huit minutes
 
+## Recette fonctionnelle sur le PC préparé
+
+Démarrer avec `python devops/recette.py`. Sur ce poste, la commande relance les quatre conteneurs Docker Compose déjà installés et contrôle la santé des services. Utiliser `python devops/recette.py check` pour refaire les contrôles sans redémarrer ou `python devops/recette.py stop` pour arrêter ces quatre conteneurs sans supprimer leurs données. Un seul laboratoire peut utiliser ces ports à la fois.
+
+1. Ouvrir [SmartRecruitIA](http://127.0.0.1:15174/login). Créer un candidat fictif avec une adresse inédite en @smartrecruit.test.
+2. Lire le code dans [Mailpit](http://127.0.0.1:18026), valider le compte et ouvrir le tableau de bord. Aucun courriel externe ni service IA réel ne sont configurés.
+3. Montrer [la santé de Spring](http://127.0.0.1:15174/api/health). Les mesures JVM, CPU et HTTP sont accessibles sur le réseau Docker interne. Le port 9091 reste sans publication sur Windows.
+
+Le 30 décembre, le test a enregistré un compte fictif, validé son code Mailpit et vérifié la session sur /api/me après redémarrage de PostgreSQL, du web et de Java. Le montage local utilise le JAR de backend/target, les fichiers compilés de frontend/dist et nginx.conf en lecture seule, sur les images locales secure et emsi2. Conserver ces fichiers pour le redémarrage. Cette recette allégée utilise ses propres volumes et exclut la pile Grafana. La conserver séparée du laboratoire Kubernetes.
+
+Sur une autre machine, reconstruire les artefacts avec Maven et npm, puis lancer `node devops/stage.mjs up` depuis la racine avec Docker actif. La commande `node devops/stage.mjs monitor` ajoute Grafana, Prometheus et les sondes au projet Compose standard. Pour les démonstrations Kubernetes, utiliser les commandes du guide EMSI.
+
 ## Avant le passage
 
 Ouvrir le [catalogue](https://smart-recruit-ia.vercel.app/login), le [pipeline](https://github.com/rifeyy/SmartRecruitIA/actions), le [rapport](Rapport-DevOps.pdf) et les preuves décompressées. Le dépôt est privé. Partager son écran sans ouvrir de secrets. Les commandes se lancent à la racine. Utiliser uniquement des profils fictifs.
