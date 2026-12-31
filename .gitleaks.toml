@@ -1,7 +1,16 @@
 title = "SmartRecruit IA secret detection"
 [extend]
 useDefault = true
-[allowlist]
+
+[[allowlists]]
 description = "Exact non-production JWT fixture used by BackendApplicationTests"
 regexTarget = "secret"
 regexes = ['''^VGVzdE9ubHlOb3RQcm9kdWN0aW9uS2V5MzJCeXRlc01pbmltdW0=$''']
+
+[[allowlists]]
+description = "Public Supabase browser key and literal metrics port/path only"
+regexTarget = "secret"
+regexes = [
+  '^sb_publishable_R5hYANN-Eo3QsPBNb799eg_Cm1qjrKf$',
+  '^9091/actuator/prometheus$',
+]
